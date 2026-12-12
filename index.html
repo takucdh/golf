@@ -46,8 +46,6 @@ textarea{width:100%;min-height:84px;border:1px solid var(--bd);border-radius:12p
 <div class="card">
   <label>ホール</label>
   <div class="holes" id="holes"></div>
-  <label>カテゴリ</label>
-  <div class="tags" id="tags"></div>
   <textarea id="txt" placeholder="マイクを押して話すか、直接入力"></textarea>
   <div class="row">
     <button id="mic" aria-label="録音">🎙</button>
@@ -59,25 +57,25 @@ textarea{width:100%;min-height:84px;border:1px solid var(--bd);border-radius:12p
 <div id="list"></div>
 </main>
 <script>
-const TAGS=["ドライバー","アイアン","アプローチ","パット","バンカー","メンタル","コース","その他"];
-let hole=1,tag=TAGS[0],notes=[];
+let hole=1,notes=[];
 const $=id=>document.getElementById(id);
 try{notes=JSON.parse(localStorage.getItem("golfnotes")||"[]")}catch(e){notes=[]}
 function persist(){try{localStorage.setItem("golfnotes",JSON.stringify(notes))}catch(e){}}
+function today(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function nextHole(){const l=notes[notes.length-1];if(!l||l.date!==today())return 1;return l.hole<18?l.hole+1:1}
+hole=nextHole();
 
 function chips(){
   $("holes").innerHTML=Array.from({length:18},(_,i)=>`<button class="chip ${hole===i+1?"on":""}" data-h="${i+1}">${i+1}</button>`).join("");
-  $("tags").innerHTML=TAGS.map(t=>`<button class="chip ${tag===t?"on":""}" data-t="${t}">${t}</button>`).join("");
 }
 $("holes").onclick=e=>{const h=e.target.dataset.h;if(h){hole=+h;chips()}};
-$("tags").onclick=e=>{const t=e.target.dataset.t;if(t){tag=t;chips()}};
 
 function render(){
   if(!notes.length){$("list").innerHTML='<div class="card hint">まだ記録がありません</div>';return}
   const groups={};
   notes.forEach(n=>{(groups[n.date]=groups[n.date]||[]).push(n)});
   $("list").innerHTML=Object.keys(groups).sort().reverse().map(d=>`<div class="card"><div class="date">${d}</div>`+
-    groups[d].slice().reverse().map(n=>`<div class="item"><div class="meta"><span class="badge">${n.hole}H</span><span>${n.tag}</span><span>${n.time}</span><button class="del" data-id="${n.id}">削除</button></div><div>${esc(n.text)}</div></div>`).join("")+`</div>`).join("");
+    groups[d].slice().reverse().map(n=>`<div class="item"><div class="meta"><span class="badge">${n.hole}H</span><span>${n.time}</span><button class="del" data-id="${n.id}">削除</button></div><div>${esc(n.text)}</div></div>`).join("")+`</div>`).join("");
 }
 function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
 $("list").onclick=e=>{const id=e.target.dataset.id;if(id){notes=notes.filter(n=>n.id!=id);persist();render()}};
@@ -85,14 +83,14 @@ $("list").onclick=e=>{const id=e.target.dataset.id;if(id){notes=notes.filter(n=>
 $("save").onclick=()=>{
   const text=$("txt").value.trim();if(!text)return;
   const now=new Date(),p=n=>String(n).padStart(2,"0");
-  notes.push({id:Date.now(),hole,tag,text,date:`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())}`,time:`${p(now.getHours())}:${p(now.getMinutes())}`});
+  notes.push({id:Date.now(),hole,text,date:`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())}`,time:`${p(now.getHours())}:${p(now.getMinutes())}`});
   persist();$("txt").value="";
-  if(hole<18){hole++;chips()}
+  hole=nextHole();chips();
   render();
 };
 
 $("copy").onclick=async()=>{
-  const out=notes.map(n=>`${n.date} ${n.hole}H [${n.tag}] ${n.text}`).join("\n");
+  const out=notes.map(n=>`${n.date} ${n.hole}H ${n.text}`).join("\n");
   try{await navigator.clipboard.writeText(out);$("copy").textContent="コピーしました"}catch(e){$("copy").textContent="コピー不可"}
   setTimeout(()=>$("copy").textContent="全部コピー",1500);
 };
